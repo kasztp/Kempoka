@@ -1022,9 +1022,10 @@ function randomizeDraft(){
   draft.stats.speed=+(0.85+Math.random()*0.45).toFixed(2);
   draft.stats.power=+(0.85+Math.random()*0.5).toFixed(2);
   draft.stats.defense=+(0.85+Math.random()*0.3).toFixed(2);
+  draft.stats=rescaleStatsToBudget(draft.stats, draft.build);
   draft.special.type=pick(SPECIAL_TYPES).type;
   draft.special.name=pick(SPECIAL_NAMES);
-  syncUIFromDraft(); Audio.sfx('click');
+  syncUIFromDraft(); resetBudgetBaseline(); Audio.sfx('click');
 }
 function syncUIFromDraft(){
   createUI.name.value=draft.name; createUI.specialName.value=draft.special.name;
