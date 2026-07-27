@@ -41,7 +41,12 @@ const CHARACTERS = [
   { id:'rob', name:'Sensei Rob', beltRank:'dan1', outfit:'gi',
     build:{scale:1.02,girth:1.0}, skin:'#e8b98f', hair:{color:'#8a6d4a',style:'short'}, beard:false,
     glasses:'sensei',
-    stats:{maxHp:110,speed:1.05,power:1.05,defense:1.08},
+    // ponytail: deliberate over-budget exception (net cost ~27.23 vs the 25-point
+    // budget) — the sensei/final-boss is faster than the rest of the roster and
+    // tougher than his near-average build (scale 1.02/girth 1.0) would otherwise
+    // justify. Budget enforcement is UI-only (see the balance design spec), so this
+    // needs no code-level bypass — don't "fix" this to fit the budget.
+    stats:{maxHp:110,speed:1.33,power:1.05,defense:1.15},
     special:{name:'Renraku', type:'combo'} },
   { id:'zsolti', name:'Zsolti', beltRank:'kyu3', outfit:'gi',
     build:{scale:1.2,girth:1.45}, skin:'#e5b083', hair:{color:'#4a3320',style:'short'}, beard:true,

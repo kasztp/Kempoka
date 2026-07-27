@@ -144,6 +144,23 @@ test('CHARACTERS: five built-ins, unique ids, valid belt/outfit/stats/special', 
     assert.ok(SPECIAL_TYPE_IDS.includes(c.special.type), `${c.name} has an unknown special type`);
   }
 });
+test('CHARACTERS: every built-in except Sensei Rob fits the stat budget; Rob is a documented exception', () => {
+  for(const c of CHARACTERS){
+    const net = statBudgetNet(c.stats, c.build);
+    if(c.id==='rob'){
+      assert.ok(net > STAT_BUDGET, 'Rob is expected to be the documented over-budget exception');
+      assert.ok(Math.abs(net - 27.23) < 0.05, `Rob's net cost should be ~27.23, got ${net}`);
+    } else {
+      assert.ok(net <= STAT_BUDGET, `${c.name} is over budget (${net} > ${STAT_BUDGET})`);
+    }
+  }
+});
+test('Sensei Rob: faster than every other built-in, tougher than his near-average build implies', () => {
+  const rob = CHARACTERS.find(c=>c.id==='rob');
+  const others = CHARACTERS.filter(c=>c.id!=='rob');
+  assert.ok(others.every(c=>rob.stats.speed > c.stats.speed), 'Rob should be the fastest built-in');
+  assert.ok(rob.stats.defense > 1.1, 'Rob should be noticeably tougher than a defense of ~1.0');
+});
 
 // ---------- character validation (the shared/persisted-data trust boundary) -------
 test('normalizeCharacter: rejects non-objects and records with no usable id', () => {
