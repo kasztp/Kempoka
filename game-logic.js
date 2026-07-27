@@ -121,6 +121,10 @@ function rescaleStatsToBudget(stats, build){
     const range = STAT_RANGES[key];
     const newCost = statCost(stats[key], range) * factor;
     scaled[key] = range[0] + (range[1]-range[0]) * (newCost/10);
+    // ponytail: floor to the Create sliders' own step so the value survives a DOM
+    // round-trip unchanged (and prints cleanly); flooring can only reduce cost, never
+    // push a rescaled stat back over budget.
+    scaled[key] = key==='maxHp' ? Math.floor(scaled[key]) : Math.floor(scaled[key]*100)/100;
   }
   return scaled;
 }

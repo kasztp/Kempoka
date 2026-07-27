@@ -341,7 +341,10 @@ test('rescaleStatsToBudget: scales an over-budget roll down to exactly the budge
   const stats = {maxHp:140, speed:1.35, power:1.4, defense:1.2}; // maxed out, cost 40
   const build = {scale:1.0, girth:1.0}; // buildBonus 0
   const scaled = rescaleStatsToBudget(stats, build);
-  assert.ok(Math.abs(statBudgetNet(scaled, build) - STAT_BUDGET) < 0.01,
-    `expected net cost ~${STAT_BUDGET}, got ${statBudgetNet(scaled, build)}`);
+  // Flooring each stat to its own slider step (fix for HP float corruption) means the
+  // result lands at or slightly under budget, never exactly at it and never over.
+  const net = statBudgetNet(scaled, build);
+  assert.ok(net <= STAT_BUDGET + 1e-9, `expected net cost <= ${STAT_BUDGET}, got ${net}`);
+  assert.ok(net > STAT_BUDGET - 1, `expected net cost within 1 of ${STAT_BUDGET} (sanity floor), got ${net}`);
   for(const k of ['maxHp','speed','power','defense']) assert.ok(scaled[k] < stats[k], `${k} should have been scaled down`);
 });
