@@ -10,6 +10,8 @@ const {
   MOVES, PUNCHES, KICKS, CLINCH_RANGE,
   computeDamage, fh, bodyRect, rectsOverlap, inClinchRange, faceDir, moveDir,
   SUPPORTED_LANGS, I18N, t, detectDefaultLang,
+  STAT_RANGES, BUILD_RANGES, STAT_BUDGET, BUILD_BONUS_WEIGHT,
+  statCost, buildBonus, totalStatCost, statBudgetNet, maxAffordableStat, rescaleStatsToBudget,
 } = require('./game-logic.js');
 
 function makeStub(overrides){
@@ -280,4 +282,49 @@ test('I18N: every belt in BELT_TABLE (plus "no belt") has a translated label', (
     assert.ok(I18N[key], `missing I18N key ${key}`);
     for (const l of SUPPORTED_LANGS) assert.ok(I18N[key][l], `${key}.${l} missing`);
   }
+});
+
+// ---------- stat budget (Create Fighter balance) --------------------------------
+test('statCost: 0 at the floor, 10 at the ceiling, linear between', () => {
+  assert.equal(statCost(80, STAT_RANGES.maxHp), 0);
+  assert.equal(statCost(140, STAT_RANGES.maxHp), 10);
+  assert.equal(statCost(110, STAT_RANGES.maxHp), 5);
+});
+test('buildBonus: zero at baseline (1.0/1.0), positive above, negative below', () => {
+  assert.equal(buildBonus({scale:1.0, girth:1.0}), 0);
+  assert.ok(buildBonus({scale:1.2, girth:1.45}) > 0);
+  assert.ok(buildBonus({scale:0.86, girth:0.92}) < 0);
+});
+test('statBudgetNet: matches hand-computed net cost for each built-in stat/build combo', () => {
+  const cases = [
+    [{maxHp:132,speed:0.82,power:1.3,defense:1.18}, {scale:1.2,girth:1.45}, 16.4636],
+    [{maxHp:92,speed:1.2,power:1.38,defense:0.84}, {scale:0.86,girth:0.92}, 23.4594],
+    [{maxHp:106,speed:1.05,power:1.0,defense:1.0}, {scale:1.0,girth:1.02}, 16.8921],
+    [{maxHp:96,speed:1.32,power:0.86,defense:0.96}, {scale:0.94,girth:0.9}, 19.6812],
+  ];
+  for(const [stats, build, expected] of cases){
+    assert.ok(Math.abs(statBudgetNet(stats, build) - expected) < 0.01,
+      `expected ~${expected}, got ${statBudgetNet(stats, build)}`);
+  }
+});
+test('maxAffordableStat: caps a stat at exactly the budget when the other 3 are fixed', () => {
+  const stats = {maxHp:100, speed:1.075, power:1.1, defense:1.0}; // other 3 cost 5+5+5=15, leaving 10 for maxHp
+  const build = {scale:1.0, girth:1.0}; // buildBonus 0
+  const maxHp = maxAffordableStat('maxHp', stats, build);
+  const projected = { ...stats, maxHp };
+  assert.ok(Math.abs(statBudgetNet(projected, build) - STAT_BUDGET) < 0.01,
+    `raising maxHp to its cap should land net cost at budget, got ${statBudgetNet(projected, build)}`);
+});
+test('rescaleStatsToBudget: no-op when already legal', () => {
+  const stats = {maxHp:100, speed:1.0, power:1.0, defense:1.0};
+  const build = {scale:1.0, girth:1.0};
+  assert.deepEqual(rescaleStatsToBudget(stats, build), stats);
+});
+test('rescaleStatsToBudget: scales an over-budget roll down to exactly the budget', () => {
+  const stats = {maxHp:140, speed:1.35, power:1.4, defense:1.2}; // maxed out, cost 40
+  const build = {scale:1.0, girth:1.0}; // buildBonus 0
+  const scaled = rescaleStatsToBudget(stats, build);
+  assert.ok(Math.abs(statBudgetNet(scaled, build) - STAT_BUDGET) < 0.01,
+    `expected net cost ~${STAT_BUDGET}, got ${statBudgetNet(scaled, build)}`);
+  for(const k of ['maxHp','speed','power','defense']) assert.ok(scaled[k] < stats[k], `${k} should have been scaled down`);
 });
