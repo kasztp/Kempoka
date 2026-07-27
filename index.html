@@ -1151,6 +1151,9 @@ function drawCreate(){
   const RX=470;
   const statRow=(y,label,val,el)=>{ ctx.fillStyle='#e6dcc0'; ctx.font='12px "Trebuchet MS"'; ctx.fillText(label+': '+val,RX,y-6); placeEl(el,RX,y,300,18); };
   ctx.fillStyle=GOLD; ctx.font='bold 15px "Trebuchet MS"'; ctx.fillText(t(lang,'stats'),RX,74);
+  const budgetRemaining=STAT_BUDGET-statBudgetNet(draft.stats,draft.build);
+  ctx.fillStyle=budgetRemaining<0?'#e04030':'#8a7d5c'; ctx.font='11px "Trebuchet MS"';
+  ctx.fillText(t(lang,'statBudgetLabel')+': '+budgetRemaining.toFixed(1)+' / '+STAT_BUDGET,RX+90,74);
   statRow(104,t(lang,'hp'),         draft.stats.maxHp,              createUI.hp);
   statRow(138,t(lang,'speedStat'),  draft.stats.speed.toFixed(2),   createUI.speed);
   statRow(172,t(lang,'powerStat'),  draft.stats.power.toFixed(2),   createUI.power);
@@ -1158,6 +1161,7 @@ function drawCreate(){
   ctx.fillStyle=GOLD; ctx.font='bold 15px "Trebuchet MS"'; ctx.fillText(t(lang,'build'),RX,240);
   statRow(264,t(lang,'heightStat'), draft.build.scale.toFixed(2),   createUI.scale);
   statRow(298,t(lang,'girthStat'),  draft.build.girth.toFixed(2),   createUI.girth);
+  ctx.fillStyle='#8a7d5c'; ctx.font='11px "Trebuchet MS"'; fitText(t(lang,'buildHitHint'),RX,322,300,11,false);
   ctx.fillStyle=GOLD; ctx.font='bold 15px "Trebuchet MS"'; ctx.fillText(t(lang,'specialMove'),RX,332);
   ctx.fillStyle='#e6dcc0'; ctx.font='12px "Trebuchet MS"'; ctx.fillText(t(lang,'typeLabel'),RX,350); placeEl(createUI.specialType,RX,354,300,28);
   ctx.fillText(t(lang,'nameFieldLabel'),RX,396); placeEl(createUI.specialName,RX,400,300,26);
