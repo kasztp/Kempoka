@@ -133,7 +133,7 @@ character is already free to exceed it — no special-casing required):
 | defense | 1.08 | **1.15** (2nd-highest in the roster, unusual for his near-average build) |
 | power, maxHp, build | unchanged | unchanged |
 
-New net cost: **27.4** — 2.4 over the 25-point budget. This will be marked with a code
+New net cost: **27.23** — 2.23 over the 25-point budget. This will be marked with a code
 comment on Rob's `CHARACTERS` entry explaining it's an intentional sensei/final-boss
 exception, not an oversight, so it doesn't get "fixed" by a future balance pass.
 
@@ -168,7 +168,7 @@ exception, not an oversight, so it doesn't get "fixed" by a future balance pass.
 ## Testing
 
 - `game-logic.test.js` gets new unit tests for the cost formula: each of the 5 built-in
-  characters' net cost matches the table above (including Rob's intentional 27.4
+  characters' net cost matches the table above (including Rob's intentional 27.23
   overage), and a couple of boundary cases (min/max stat values, min/max build values)
   produce sane costs.
 - No new WebGL/visual testing is needed — this is pure data/logic plus a 2D UI element,
