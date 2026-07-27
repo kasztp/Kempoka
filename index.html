@@ -981,6 +981,8 @@ function pick(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
 function randomFighterName(){ return pick(NAME_A)+pick(NAME_B); }
 
 let draft=null, editingId=null;
+let prevStats=null, prevBuild=null;
+function resetBudgetBaseline(){ prevStats={...draft.stats}; prevBuild={...draft.build}; }
 function newDraft(){ return {
   id:'custom_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),
   name:'', beltRank:'kyu12', outfit:'gi',
@@ -991,11 +993,11 @@ function newDraft(){ return {
   special:{name:'Special',type:'combo'},
   custom:true,
 }; }
-function enterCreate(){ Audio.sfx('click'); state='create'; draft=newDraft(); editingId=null; syncUIFromDraft(); }
-function editCustom(c){ Audio.sfx('click'); draft=JSON.parse(JSON.stringify(c)); editingId=c.id; syncUIFromDraft(); }
+function enterCreate(){ Audio.sfx('click'); state='create'; draft=newDraft(); editingId=null; syncUIFromDraft(); resetBudgetBaseline(); }
+function editCustom(c){ Audio.sfx('click'); draft=JSON.parse(JSON.stringify(c)); editingId=c.id; syncUIFromDraft(); resetBudgetBaseline(); }
 function deleteCustom(id){ Audio.sfx('click'); CharacterStore.remove(id).then(()=>{
   customCharacters=customCharacters.filter(c=>c.id!==id); refreshRoster();
-  if(editingId===id){ draft=newDraft(); editingId=null; syncUIFromDraft(); } }); }
+  if(editingId===id){ draft=newDraft(); editingId=null; syncUIFromDraft(); resetBudgetBaseline(); } }); }
 function saveDraft(){
   draft.name=(createUI.name.value||'').trim() || 'New Fighter';
   draft.special.name=(createUI.specialName.value||'').trim() || 'Special';
@@ -1020,9 +1022,10 @@ function randomizeDraft(){
   draft.stats.speed=+(0.85+Math.random()*0.45).toFixed(2);
   draft.stats.power=+(0.85+Math.random()*0.5).toFixed(2);
   draft.stats.defense=+(0.85+Math.random()*0.3).toFixed(2);
+  draft.stats=rescaleStatsToBudget(draft.stats, draft.build);
   draft.special.type=pick(SPECIAL_TYPES).type;
   draft.special.name=pick(SPECIAL_NAMES);
-  syncUIFromDraft(); Audio.sfx('click');
+  syncUIFromDraft(); resetBudgetBaseline(); Audio.sfx('click');
 }
 function syncUIFromDraft(){
   createUI.name.value=draft.name; createUI.specialName.value=draft.special.name;
@@ -1038,6 +1041,30 @@ function readUIIntoDraft(){
   draft.stats.power=parseFloat(createUI.power.value); draft.stats.defense=parseFloat(createUI.defense.value);
   draft.build.scale=parseFloat(createUI.scale.value); draft.build.girth=parseFloat(createUI.girth.value);
   draft.special.type=createUI.specialType.value;
+  clampDraftStatsToBudget();
+}
+// Keeps the draft budget-legal every frame. Build-slider changes (which move how much
+// budget is available) proportionally rescale all 4 stats — same behavior Randomize
+// uses. Stat-slider changes only cap the one the player is dragging, and never reduce
+// it below where it already was — so loading an already-over-budget saved fighter
+// (grandfathered, see the balance design spec's Non-goals) locks further increases
+// instead of silently shrinking it — until a build slider is touched, which rescales
+// in both directions per the design spec.
+function clampDraftStatsToBudget(){
+  const buildChanged = draft.build.scale!==prevBuild.scale || draft.build.girth!==prevBuild.girth;
+  if(buildChanged){
+    draft.stats = rescaleStatsToBudget(draft.stats, draft.build);
+  } else {
+    for(const key of ['maxHp','speed','power','defense']){
+      if(draft.stats[key] !== prevStats[key]){
+        const cap = Math.max(maxAffordableStat(key, draft.stats, draft.build), prevStats[key]);
+        if(draft.stats[key] > cap) draft.stats[key] = cap;
+      }
+    }
+  }
+  createUI.hp.value=draft.stats.maxHp; createUI.speed.value=draft.stats.speed;
+  createUI.power.value=draft.stats.power; createUI.defense.value=draft.stats.defense;
+  prevStats={...draft.stats}; prevBuild={...draft.build};
 }
 function canvasScale(){ const r=canvasContentRect(); return {r, sx:r.width/W, sy:r.height/H}; }
 function placeEl(el,lx,ly,lw,lh){ const {r,sx,sy}=canvasScale();
@@ -1125,11 +1152,19 @@ function drawCreate(){
   const RX=470;
   const statRow=(y,label,val,el)=>{ ctx.fillStyle='#e6dcc0'; ctx.font='12px "Trebuchet MS"'; ctx.fillText(label+': '+val,RX,y-6); placeEl(el,RX,y,300,18); };
   ctx.fillStyle=GOLD; ctx.font='bold 15px "Trebuchet MS"'; ctx.fillText(t(lang,'stats'),RX,74);
+  const budgetRemaining=STAT_BUDGET-statBudgetNet(draft.stats,draft.build);
+  const shownBudget=Math.abs(budgetRemaining)<0.05?0:budgetRemaining;
+  ctx.fillStyle=shownBudget<0?'#e04030':'#8a7d5c'; ctx.font='11px "Trebuchet MS"';
+  ctx.textAlign='right';
+  ctx.fillText(t(lang,'statBudgetLabel')+': '+shownBudget.toFixed(1)+' / '+STAT_BUDGET,RX+300,74);
+  ctx.textAlign='left';
   statRow(104,t(lang,'hp'),         draft.stats.maxHp,              createUI.hp);
   statRow(138,t(lang,'speedStat'),  draft.stats.speed.toFixed(2),   createUI.speed);
   statRow(172,t(lang,'powerStat'),  draft.stats.power.toFixed(2),   createUI.power);
   statRow(206,t(lang,'defenseStat'),draft.stats.defense.toFixed(2), createUI.defense);
   ctx.fillStyle=GOLD; ctx.font='bold 15px "Trebuchet MS"'; ctx.fillText(t(lang,'build'),RX,240);
+  ctx.fillStyle='#8a7d5c'; ctx.font='11px "Trebuchet MS"';
+  ctx.textAlign='right'; fitText(t(lang,'buildHitHint'),RX+300,240,200,11,false); ctx.textAlign='left';
   statRow(264,t(lang,'heightStat'), draft.build.scale.toFixed(2),   createUI.scale);
   statRow(298,t(lang,'girthStat'),  draft.build.girth.toFixed(2),   createUI.girth);
   ctx.fillStyle=GOLD; ctx.font='bold 15px "Trebuchet MS"'; ctx.fillText(t(lang,'specialMove'),RX,332);

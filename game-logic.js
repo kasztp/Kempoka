@@ -41,7 +41,12 @@ const CHARACTERS = [
   { id:'rob', name:'Sensei Rob', beltRank:'dan1', outfit:'gi',
     build:{scale:1.02,girth:1.0}, skin:'#e8b98f', hair:{color:'#8a6d4a',style:'short'}, beard:false,
     glasses:'sensei',
-    stats:{maxHp:110,speed:1.05,power:1.05,defense:1.08},
+    // ponytail: deliberate over-budget exception (net cost ~27.23 vs the 25-point
+    // budget) — the sensei/final-boss is faster than the rest of the roster and
+    // tougher than his near-average build (scale 1.02/girth 1.0) would otherwise
+    // justify. Budget enforcement is UI-only (see the balance design spec), so this
+    // needs no code-level bypass — don't "fix" this to fit the budget.
+    stats:{maxHp:110,speed:1.33,power:1.05,defense:1.15},
     special:{name:'Renraku', type:'combo'} },
   { id:'zsolti', name:'Zsolti', beltRank:'kyu3', outfit:'gi',
     build:{scale:1.2,girth:1.45}, skin:'#e5b083', hair:{color:'#4a3320',style:'short'}, beard:true,
@@ -78,6 +83,51 @@ const HEX_COLOR_RE = /^#[0-9a-fA-F]{3,8}$/;
 // Clamps every stat to the same min/max the Create-form sliders enforce (index.html's
 // cfHp/cfSpeed/... inputs), enforces every enum, and caps name lengths (matching the
 // inputs' maxlength). Returns null for anything too broken to salvage (no id/name).
+const STAT_RANGES = { maxHp:[80,140], speed:[0.8,1.35], power:[0.8,1.4], defense:[0.8,1.2] };
+const BUILD_RANGES = { scale:[0.8,1.25], girth:[0.75,1.5] };
+// ---------- Stat budget (Create Fighter balance) --------------------------------
+// ponytail: single source of truth for the point-budget system. Build isn't itself
+// costed — a bigger body is already a handicap (bigger hurtbox, no reach bonus, see
+// bodyRect() below) so it *grants* bonus budget instead; a smaller body costs some.
+// See docs/superpowers/specs/2026-07-27-character-creation-balance-design.md.
+const STAT_BUDGET = 25;
+const BUILD_BONUS_WEIGHT = 16;
+function statCost(value, range){ return 10 * (value - range[0]) / (range[1] - range[0]); }
+function buildBonus(build){ return BUILD_BONUS_WEIGHT*(build.girth-1.0) + BUILD_BONUS_WEIGHT*(build.scale-1.0); }
+function totalStatCost(stats){
+  return statCost(stats.maxHp,STAT_RANGES.maxHp) + statCost(stats.speed,STAT_RANGES.speed)
+       + statCost(stats.power,STAT_RANGES.power) + statCost(stats.defense,STAT_RANGES.defense);
+}
+function statBudgetNet(stats, build){ return totalStatCost(stats) - buildBonus(build); }
+// Max legal value for stats[key], holding the other 3 stats + build fixed — used to
+// hard-cap the slider the player is actively dragging.
+function maxAffordableStat(key, stats, build){
+  const range = STAT_RANGES[key];
+  const otherCost = totalStatCost(stats) - statCost(stats[key], range);
+  const allowed = STAT_BUDGET + buildBonus(build) - otherCost;
+  const value = range[0] + (range[1]-range[0]) * (allowed/10);
+  return Math.min(range[1], Math.max(range[0], value));
+}
+// Scales all 4 stats down by the same factor so total cost lands exactly at budget —
+// used by Randomize and when shrinking build leaves the draft over its new (lower)
+// budget. No-op (returns stats unchanged) when already legal.
+function rescaleStatsToBudget(stats, build){
+  const net = statBudgetNet(stats, build);
+  if(net <= STAT_BUDGET) return stats;
+  const available = STAT_BUDGET + buildBonus(build);
+  const factor = available / totalStatCost(stats);
+  const scaled = {};
+  for(const key of Object.keys(STAT_RANGES)){
+    const range = STAT_RANGES[key];
+    const newCost = statCost(stats[key], range) * factor;
+    scaled[key] = range[0] + (range[1]-range[0]) * (newCost/10);
+    // ponytail: floor to the Create sliders' own step so the value survives a DOM
+    // round-trip unchanged (and prints cleanly); flooring can only reduce cost, never
+    // push a rescaled stat back over budget.
+    scaled[key] = key==='maxHp' ? Math.floor(scaled[key]) : Math.floor(scaled[key]*100)/100;
+  }
+  return scaled;
+}
 function normalizeCharacter(raw){
   if(!raw || typeof raw!=='object') return null;
   if(typeof raw.id!=='string' || !raw.id) return null;
@@ -91,17 +141,17 @@ function normalizeCharacter(raw){
     beltRank: BELT_CHOICES.includes(raw.beltRank) ? raw.beltRank : null,
     outfit: raw.outfit==='spandex' ? 'spandex' : 'gi',
     gi: hex(raw.gi, '#16bcbc'),
-    build: { scale: num(raw_build.scale,0.8,1.25,1.0), girth: num(raw_build.girth,0.75,1.5,1.0) },
+    build: { scale: num(raw_build.scale,...BUILD_RANGES.scale,1.0), girth: num(raw_build.girth,...BUILD_RANGES.girth,1.0) },
     skin: hex(raw.skin, '#e8b98f'),
     hair: { color: hex(raw_hair.color, '#2a2a2a'), style: HAIR_ORDER.includes(raw_hair.style) ? raw_hair.style : 'short' },
     beard: raw.beard===true || BEARD_ORDER.includes(raw.beard) ? raw.beard : false,
     glasses: GLASSES_ORDER.includes(raw.glasses) ? raw.glasses : 'none',
     glassesTint: TINT_ORDER.includes(raw.glassesTint) ? raw.glassesTint : 'black',
     stats: {
-      maxHp: num(raw_stats.maxHp,80,140,100),
-      speed: num(raw_stats.speed,0.8,1.35,1.0),
-      power: num(raw_stats.power,0.8,1.4,1.0),
-      defense: num(raw_stats.defense,0.8,1.2,1.0),
+      maxHp: num(raw_stats.maxHp,...STAT_RANGES.maxHp,100),
+      speed: num(raw_stats.speed,...STAT_RANGES.speed,1.0),
+      power: num(raw_stats.power,...STAT_RANGES.power,1.0),
+      defense: num(raw_stats.defense,...STAT_RANGES.defense,1.0),
     },
     special: {
       name: str(raw_special.name, 22, 'Special'),
@@ -456,6 +506,8 @@ const I18N = {
   belt_dan3:{en:'3rd Dan (Black Belt)',de:'3. Dan (Schwarzer Gürtel)',es:'3er Dan (Cinturón negro)',it:'3° Dan (Cintura nera)',fr:'3e Dan (Ceinture noire)',hu:'3. Dan (Fekete öv)'},
   belt_dan4:{en:'4th Dan (Black Belt)',de:'4. Dan (Schwarzer Gürtel)',es:'4º Dan (Cinturón negro)',it:'4° Dan (Cintura nera)',fr:'4e Dan (Ceinture noire)',hu:'4. Dan (Fekete öv)'},
   belt_dan5:{en:'5th Dan (Black Belt)',de:'5. Dan (Schwarzer Gürtel)',es:'5º Dan (Cinturón negro)',it:'5° Dan (Cintura nera)',fr:'5e Dan (Ceinture noire)',hu:'5. Dan (Fekete öv)'},
+  statBudgetLabel:{en:'STAT BUDGET',de:'PUNKTEBUDGET',es:'PRESUPUESTO DE STATS',it:'BUDGET STATISTICHE',fr:'BUDGET DE STATS',hu:'PONTKERET'},
+  buildHitHint:{en:'Bigger = easier to hit',de:'Größer = leichter zu treffen',es:'Más grande = más fácil de golpear',it:'Più grande = più facile da colpire',fr:'Plus grand = plus facile à toucher',hu:'Nagyobb = könnyebb eltalálni'},
 };
 function t(lang,key){ const row=I18N[key]; if(!row) return key; return row[lang] || row.en || key; }
 // languages: an array like navigator.languages (or [navigator.language]) — first supported
@@ -473,6 +525,8 @@ const exportsObj = {
   MOVES, PUNCHES, KICKS, GRAV, JUMP_V, CLINCH_RANGE, CLINCH_WINDOW, REVERSAL_WINDOW, ROUND_TIME, WINS_NEEDED, TOURNEY_ROUND_TIME,
   computeDamage, fh, bodyRect, rectsOverlap, inClinchRange, faceDir, moveDir,
   SUPPORTED_LANGS, I18N, t, detectDefaultLang,
+  STAT_RANGES, BUILD_RANGES, STAT_BUDGET, BUILD_BONUS_WEIGHT,
+  statCost, buildBonus, totalStatCost, statBudgetNet, maxAffordableStat, rescaleStatsToBudget,
 };
 
 if(typeof module!=='undefined' && module.exports){ module.exports = exportsObj; }
