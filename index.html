@@ -981,6 +981,8 @@ function pick(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
 function randomFighterName(){ return pick(NAME_A)+pick(NAME_B); }
 
 let draft=null, editingId=null;
+let prevStats=null, prevBuild=null;
+function resetBudgetBaseline(){ prevStats={...draft.stats}; prevBuild={...draft.build}; }
 function newDraft(){ return {
   id:'custom_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),
   name:'', beltRank:'kyu12', outfit:'gi',
@@ -991,8 +993,8 @@ function newDraft(){ return {
   special:{name:'Special',type:'combo'},
   custom:true,
 }; }
-function enterCreate(){ Audio.sfx('click'); state='create'; draft=newDraft(); editingId=null; syncUIFromDraft(); }
-function editCustom(c){ Audio.sfx('click'); draft=JSON.parse(JSON.stringify(c)); editingId=c.id; syncUIFromDraft(); }
+function enterCreate(){ Audio.sfx('click'); state='create'; draft=newDraft(); editingId=null; syncUIFromDraft(); resetBudgetBaseline(); }
+function editCustom(c){ Audio.sfx('click'); draft=JSON.parse(JSON.stringify(c)); editingId=c.id; syncUIFromDraft(); resetBudgetBaseline(); }
 function deleteCustom(id){ Audio.sfx('click'); CharacterStore.remove(id).then(()=>{
   customCharacters=customCharacters.filter(c=>c.id!==id); refreshRoster();
   if(editingId===id){ draft=newDraft(); editingId=null; syncUIFromDraft(); } }); }
@@ -1038,6 +1040,29 @@ function readUIIntoDraft(){
   draft.stats.power=parseFloat(createUI.power.value); draft.stats.defense=parseFloat(createUI.defense.value);
   draft.build.scale=parseFloat(createUI.scale.value); draft.build.girth=parseFloat(createUI.girth.value);
   draft.special.type=createUI.specialType.value;
+  clampDraftStatsToBudget();
+}
+// Keeps the draft budget-legal every frame. Build-slider changes (which move how much
+// budget is available) proportionally rescale all 4 stats — same behavior Randomize
+// uses. Stat-slider changes only cap the one the player is dragging, and never reduce
+// it below where it already was — so loading an already-over-budget saved fighter
+// (grandfathered, see the balance design spec's Non-goals) locks further increases
+// instead of silently shrinking it.
+function clampDraftStatsToBudget(){
+  const buildChanged = draft.build.scale!==prevBuild.scale || draft.build.girth!==prevBuild.girth;
+  if(buildChanged){
+    draft.stats = rescaleStatsToBudget(draft.stats, draft.build);
+  } else {
+    for(const key of ['maxHp','speed','power','defense']){
+      if(draft.stats[key] !== prevStats[key]){
+        const cap = Math.max(maxAffordableStat(key, draft.stats, draft.build), prevStats[key]);
+        if(draft.stats[key] > cap) draft.stats[key] = cap;
+      }
+    }
+  }
+  createUI.hp.value=draft.stats.maxHp; createUI.speed.value=draft.stats.speed;
+  createUI.power.value=draft.stats.power; createUI.defense.value=draft.stats.defense;
+  prevStats={...draft.stats}; prevBuild={...draft.build};
 }
 function canvasScale(){ const r=canvasContentRect(); return {r, sx:r.width/W, sy:r.height/H}; }
 function placeEl(el,lx,ly,lw,lh){ const {r,sx,sy}=canvasScale();
