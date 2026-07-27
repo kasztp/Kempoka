@@ -502,6 +502,8 @@ const I18N = {
   belt_dan3:{en:'3rd Dan (Black Belt)',de:'3. Dan (Schwarzer Gürtel)',es:'3er Dan (Cinturón negro)',it:'3° Dan (Cintura nera)',fr:'3e Dan (Ceinture noire)',hu:'3. Dan (Fekete öv)'},
   belt_dan4:{en:'4th Dan (Black Belt)',de:'4. Dan (Schwarzer Gürtel)',es:'4º Dan (Cinturón negro)',it:'4° Dan (Cintura nera)',fr:'4e Dan (Ceinture noire)',hu:'4. Dan (Fekete öv)'},
   belt_dan5:{en:'5th Dan (Black Belt)',de:'5. Dan (Schwarzer Gürtel)',es:'5º Dan (Cinturón negro)',it:'5° Dan (Cintura nera)',fr:'5e Dan (Ceinture noire)',hu:'5. Dan (Fekete öv)'},
+  statBudgetLabel:{en:'STAT BUDGET',de:'PUNKTEBUDGET',es:'PRESUPUESTO DE STATS',it:'BUDGET STATISTICHE',fr:'BUDGET DE STATS',hu:'PONTKERET'},
+  buildHitHint:{en:'Bigger = easier to hit',de:'Größer = leichter zu treffen',es:'Más grande = más fácil de golpear',it:'Più grande = più facile da colpire',fr:'Plus grand = plus facile à toucher',hu:'Nagyobb = könnyebb eltalálni'},
 };
 function t(lang,key){ const row=I18N[key]; if(!row) return key; return row[lang] || row.en || key; }
 // languages: an array like navigator.languages (or [navigator.language]) — first supported
