@@ -15,8 +15,10 @@ supabase/.branches/
 .vscode/
 .idea/
 
-# Superpowers workflow artifacts — isolated worktrees and task-tracking/review scratch
-# created while implementing a plan. Process artifacts, not project docs (those live
-# under docs/superpowers/ and are committed on purpose).
+# Superpowers workflow artifacts — isolated worktrees, task-tracking/review scratch, and
+# design specs/plans generated while implementing a plan. All process artifacts now;
+# none of this is meant to be committed project documentation.
 .claude/worktrees/
 .superpowers/
+docs/superpowers/plans/
+docs/superpowers/specs/

@@ -43,10 +43,10 @@ re-deriving it from source:
 - [`docs/UI.md`](docs/UI.md) — screens, menus, buttons, input, HUD.
 - [`docs/backend.md`](docs/backend.md) — the optional Supabase shared-roster/highscores layer.
 
-`docs/superpowers/plans/` and `docs/superpowers/specs/` hold the design specs and implementation
-plans for past features (the 3D graphics mode, the character-rendering-fixes plan) — committed on
-purpose, useful for historical "why was this built this way" context. `.claude/` and
-`.superpowers/` (gitignored) are transient per-session working directories, not project docs.
+`docs/superpowers/plans/` and `docs/superpowers/specs/` (gitignored, like `.claude/` and
+`.superpowers/`) hold design specs and implementation plans generated while building a feature —
+transient per-session working files, not committed project docs. Don't rely on them existing;
+anything worth keeping long-term belongs in the numbered docs above instead.
 
 ### Cross-cutting conventions worth knowing before touching rendering code
 
